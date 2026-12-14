@@ -163,7 +163,7 @@ class RelayCache implements CacheInterface
             $ttl = (new DateTime)->add($ttl)->getTimeStamp() - time();
         }
 
-        if ($values && is_int($ttl) && $ttl <= 0) {
+        if (is_int($ttl) && $ttl <= 0) {
             return $this->deleteMultiple(array_keys($values));
         }
 
