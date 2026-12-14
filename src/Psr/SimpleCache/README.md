@@ -7,7 +7,7 @@ A PSR-16 compatible cache using Relay.
 ## Usage
 
 ```php
-$cache = RelayCache(
+$cache = new RelayCache(
     new Relay(host: '127.0.0.1', port: 6379)
 );
 
