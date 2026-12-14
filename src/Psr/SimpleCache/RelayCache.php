@@ -115,17 +115,29 @@ class RelayCache implements CacheInterface
             );
         }
 
+        if (! $keys) {
+            return [];
+        }
+
         try {
-            $items = (array) $this->relay->mget($keys);
+            $items = $this->relay->mget($keys);
         } catch (TypeError $error) {
             throw new InvalidArgumentException($error->getMessage(), $error->getCode(), $error);
         } catch (Throwable $th) {
             throw new CacheException($th->getMessage(), $th->getCode(), $th);
         }
 
-        return array_map(function ($value) use ($default) {
-            return $value === false ? $default : $value;
-        }, $items);
+        if (! is_array($items)) {
+            $items = array_fill(0, count($keys), false);
+        }
+
+        $values = [];
+
+        foreach (array_values($keys) as $index => $key) {
+            $values[$key] = $items[$index] === false ? $default : $items[$index];
+        }
+
+        return $values;
     }
 
     /**
@@ -134,13 +146,17 @@ class RelayCache implements CacheInterface
     public function setMultiple($values, $ttl = null): bool // @phpstan-ignore-line
     {
         if ($values instanceof Traversable) {
-            $values = \iterator_to_array($values, false);
+            $values = \iterator_to_array($values, true);
         }
 
         if (! \is_array($values)) {
             throw new InvalidArgumentException(
                 \sprintf('Cache keys must be array or Traversable, "%s" given', \gettype($values))
             );
+        }
+
+        if (! $values) {
+            return true;
         }
 
         if ($ttl instanceof DateInterval) {
@@ -157,7 +173,7 @@ class RelayCache implements CacheInterface
             }
 
             foreach ($values as $key => $value) {
-                $this->relay->setex($key, $ttl, $value);
+                $this->relay->setex((string) $key, $ttl, $value);
             }
 
             return true;
@@ -181,6 +197,10 @@ class RelayCache implements CacheInterface
             throw new InvalidArgumentException(
                 \sprintf('Cache keys must be array or Traversable, "%s" given', \gettype($keys))
             );
+        }
+
+        if (! $keys) {
+            return true;
         }
 
         try {
