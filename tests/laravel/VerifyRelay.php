@@ -7,8 +7,10 @@ use App\Jobs\NoopJob;
 use CacheWerk\Relay\Laravel\Relay;
 use CacheWerk\Relay\Laravel\RelayConnector;
 
-use Illuminate\Cache\RedisStore;
 use Illuminate\Console\Command;
+use Illuminate\Cache\RedisStore;
+use Illuminate\Cache\Repository;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 
@@ -38,6 +40,7 @@ class VerifyRelay extends Command
         $this->verifyScan($connection, $isCluster);
         $this->verifyQueue();
         $this->verifyLock($connection);
+        $this->verifySerializer($connection);
 
         $this->assert('Relay::stats() returns array', is_array(Relay::stats()));
 
@@ -119,6 +122,26 @@ class VerifyRelay extends Command
         $this->assert('lock is released with compression', (bool) $lock->release());
 
         $client->setOption(\Relay\Relay::OPT_COMPRESSION, $compression);
+    }
+
+    protected function verifySerializer($connection): void
+    {
+        $client = $connection->client();
+        $serializer = $client->getOption(\Relay\Relay::OPT_SERIALIZER);
+
+        $client->setOption(\Relay\Relay::OPT_SERIALIZER, \Relay\Relay::SERIALIZER_PHP);
+
+        $store = new RedisStore($this->laravel->make('redis'), 'verify:', $this->option('connection'));
+        $store->put('serialized', ['a' => 1], 10);
+
+        $client->setOption(\Relay\Relay::OPT_SERIALIZER, \Relay\Relay::SERIALIZER_NONE);
+        $this->assert('values are serialized once', $connection->get('verify:serialized') === serialize(['a' => 1]));
+        $client->setOption(\Relay\Relay::OPT_SERIALIZER, \Relay\Relay::SERIALIZER_PHP);
+
+        $limiter = new RateLimiter(new Repository($store));
+        $this->assert('rate limiter hits with serializer', $limiter->hit('limiter') === 1);
+
+        $client->setOption(\Relay\Relay::OPT_SERIALIZER, $serializer);
     }
 
     protected function assert(string $label, bool $passed, string $detail = ''): void

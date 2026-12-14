@@ -52,9 +52,15 @@ class RelayConnector extends PhpRedisConnector implements Connector
     {
         $options = array_merge($options, $clusterOptions, (array) Arr::pull($config, 'options', []));
 
-        return new RelayClusterConnection($this->createRedisClusterInstance(
-            array_map([$this, 'buildClusterConnectionString'], $config), $options
-        ));
+        $connector = function () use ($config, $options) {
+            return $this->createRedisClusterInstance(
+                array_map([$this, 'buildClusterConnectionString'], $config), $options
+            );
+        };
+
+        return new RelayClusterConnection($connector(), $connector, array_merge($config, [
+            'command_retries' => is_numeric($retries = $options['command_retries'] ?? 0) ? (int) $retries : 0,
+        ]));
     }
 
     /**

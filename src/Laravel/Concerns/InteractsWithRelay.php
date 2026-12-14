@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CacheWerk\Relay\Laravel\Concerns;
 
+use Relay\Relay;
+
 use Illuminate\Redis\Connections\PhpRedisConnection;
 
 /**
@@ -125,5 +127,74 @@ trait InteractsWithRelay
     public function pack(array $values): array
     {
         return array_map([$this->client, '_pack'], $values);
+    }
+
+    /**
+     * Determine if serialization is enabled.
+     *
+     * @return bool
+     */
+    public function serialized(): bool
+    {
+        return $this->client->getOption(Relay::OPT_SERIALIZER) !== Relay::SERIALIZER_NONE;
+    }
+
+    /**
+     * Determine if compression is enabled.
+     *
+     * @return bool
+     */
+    public function compressed(): bool
+    {
+        return $this->client->getOption(Relay::OPT_COMPRESSION) !== Relay::COMPRESSION_NONE;
+    }
+
+    /**
+     * Execute the given callback without serialization or compression.
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public function withoutSerializationOrCompression(callable $callback)
+    {
+        $serializer = $this->client->getOption(Relay::OPT_SERIALIZER);
+        $compression = $this->client->getOption(Relay::OPT_COMPRESSION);
+
+        $this->client->setOption(Relay::OPT_SERIALIZER, Relay::SERIALIZER_NONE);
+        $this->client->setOption(Relay::OPT_COMPRESSION, Relay::COMPRESSION_NONE);
+
+        try {
+            return $callback();
+        } finally {
+            $this->client->setOption(Relay::OPT_SERIALIZER, $serializer);
+            $this->client->setOption(Relay::OPT_COMPRESSION, $compression);
+        }
+    }
+
+    /**
+     * Run a command against the Redis database.
+     *
+     * Relay returns `false` instead of throwing on `READONLY` errors, so
+     * rebuild the client to reach the new primary after a failover.
+     *
+     * @param  string  $method
+     * @param  array<mixed>  $parameters
+     * @return mixed
+     */
+    public function command($method, array $parameters = [])
+    {
+        $result = parent::command($method, $parameters);
+
+        if ($result === false && $this->connector && strpos((string) $this->client->getLastError(), 'READONLY') !== false) {
+            if ($this->client instanceof Relay) {
+                $this->client->close();
+            }
+
+            $this->client = call_user_func($this->connector);
+        }
+
+        return $result;
     }
 }
