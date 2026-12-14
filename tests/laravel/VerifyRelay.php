@@ -6,6 +6,7 @@ use App\Jobs\NoopJob;
 
 use CacheWerk\Relay\Laravel\Relay;
 
+use Illuminate\Cache\RedisStore;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
@@ -34,6 +35,7 @@ class VerifyRelay extends Command
 
         $this->verifyScan($connection, $isCluster);
         $this->verifyQueue();
+        $this->verifyLock($connection);
 
         $this->assert('Relay::stats() returns array', is_array(Relay::stats()));
 
@@ -80,6 +82,22 @@ class VerifyRelay extends Command
         $this->assert('queue bulk pushes all jobs', Queue::size() === 4, 'size=' . Queue::size());
 
         $this->assert('queue pop returns a job', Queue::pop() !== null);
+    }
+
+    protected function verifyLock($connection): void
+    {
+        $client = $connection->client();
+        $compression = $client->getOption(\Relay\Relay::OPT_COMPRESSION);
+
+        $client->setOption(\Relay\Relay::OPT_COMPRESSION, \Relay\Relay::COMPRESSION_ZSTD);
+
+        $store = new RedisStore($this->laravel->make('redis'), 'verify:', $this->option('connection'));
+        $lock = $store->lock('lock', 10);
+
+        $this->assert('lock is acquired with compression', (bool) $lock->get());
+        $this->assert('lock is released with compression', (bool) $lock->release());
+
+        $client->setOption(\Relay\Relay::OPT_COMPRESSION, $compression);
     }
 
     protected function assert(string $label, bool $passed, string $detail = ''): void

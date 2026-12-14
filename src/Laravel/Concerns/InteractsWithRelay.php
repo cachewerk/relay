@@ -114,4 +114,16 @@ trait InteractsWithRelay
     {
         return $this->client->flushMemory($endpointId, $db);
     }
+
+    /**
+     * Prepares the given values to be used with the `eval` command,
+     * including serialization and compression.
+     *
+     * @param  array<int|string, string>  $values
+     * @return array<int|string, string>
+     */
+    public function pack(array $values): array
+    {
+        return array_map([$this->client, '_pack'], $values);
+    }
 }
