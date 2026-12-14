@@ -127,7 +127,7 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     public function destroy(#[\SensitiveParameter] string $id): bool
     {
         try {
-            return (bool) $this->relay->del($id);
+            return $this->relay->del($id) !== false;
         } catch (Exception $exception) {
             return false;
         }
@@ -150,7 +150,23 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
             $this->sessionData = is_string($data ?? null) ? $data : '';
         }
 
-        return true;
+        return is_string($data);
+    }
+
+    /**
+     * Creates a new session id.
+     *
+     * @return string
+     */
+    public function create_sid(): string
+    {
+        $id = session_create_id();
+
+        if ($id === false) {
+            throw new \RuntimeException('Unable to create a session ID.');
+        }
+
+        return $id;
     }
 
     /**
