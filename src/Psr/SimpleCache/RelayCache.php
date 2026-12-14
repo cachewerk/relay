@@ -59,6 +59,10 @@ class RelayCache implements CacheInterface
             $ttl = (new DateTime)->add($ttl)->getTimeStamp() - time();
         }
 
+        if (is_int($ttl) && $ttl <= 0) {
+            return $this->delete($key);
+        }
+
         try {
             return is_null($ttl)
                 ? (bool) $this->relay->set($key, $value)
@@ -76,7 +80,7 @@ class RelayCache implements CacheInterface
     public function delete($key): bool
     {
         try {
-            return (bool) $this->relay->del($key);
+            return $this->relay->del($key) !== false;
         } catch (TypeError $error) {
             throw new InvalidArgumentException($error->getMessage(), $error->getCode(), $error);
         } catch (Throwable $th) {
@@ -143,6 +147,10 @@ class RelayCache implements CacheInterface
             $ttl = (new DateTime)->add($ttl)->getTimeStamp() - time();
         }
 
+        if ($values && is_int($ttl) && $ttl <= 0) {
+            return $this->deleteMultiple(array_keys($values));
+        }
+
         try {
             if (is_null($ttl)) {
                 return (bool) $this->relay->mset($values);
@@ -176,7 +184,7 @@ class RelayCache implements CacheInterface
         }
 
         try {
-            return (bool) $this->relay->del(...$keys);
+            return $this->relay->del(...$keys) !== false;
         } catch (TypeError $error) {
             throw new InvalidArgumentException($error->getMessage(), $error->getCode(), $error);
         } catch (Throwable $th) {
