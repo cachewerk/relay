@@ -49,13 +49,20 @@ jobs:
 
   laravel:
 
-    name: Laravel ${{ matrix.laravel }} (PHP ${{ matrix.php }})
+    name: Laravel ${{ matrix.laravel }} (PHP ${{ matrix.php }}, ${{ matrix.extensions }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     strategy:
       fail-fast: true
       matrix:
+        laravel:
+          - '11'
+          - '12'
+          - '13'
+        extensions:
+          - redis, relay
+          - relay
         include:
           - laravel: '11'
             php: '8.2'
@@ -83,7 +90,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: redis, relay
+          extensions: ${{ matrix.extensions }}
           tools: composer
           coverage: none
 
