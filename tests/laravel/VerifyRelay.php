@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Jobs\NoopJob;
 
 use CacheWerk\Relay\Laravel\Relay;
+use CacheWerk\Relay\Laravel\RelayConnector;
 
 use Illuminate\Cache\RedisStore;
 use Illuminate\Console\Command;
@@ -33,6 +34,7 @@ class VerifyRelay extends Command
 
         $connection->flushdb();
 
+        $this->verifyStringOptions();
         $this->verifyScan($connection, $isCluster);
         $this->verifyQueue();
         $this->verifyLock($connection);
@@ -42,6 +44,25 @@ class VerifyRelay extends Command
         $connection->flushdb();
 
         return $this->failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    protected function verifyStringOptions(): void
+    {
+        $config = array_merge(config('database.redis.default'), [
+            'timeout' => '5',
+            'read_timeout' => '60',
+            'retry_interval' => '100',
+        ]);
+
+        try {
+            $passed = (bool) (new RelayConnector)->connect($config, [])->ping();
+            $detail = '';
+        } catch (\Throwable $th) {
+            $passed = false;
+            $detail = $th->getMessage();
+        }
+
+        $this->assert('connects with string timeouts', $passed, $detail);
     }
 
     protected function verifyScan($connection, bool $isCluster): void

@@ -163,18 +163,18 @@ class RelayConnector extends PhpRedisConnector implements Connector
         $parameters = [
             $this->formatHost($config),
             is_scalar($config['port']) ? (int) $config['port'] : 0,
-            Arr::get($config, 'timeout', 0.0),
-            $persistent ? Arr::get($config, 'persistent_id', null) : null,
-            Arr::get($config, 'retry_interval', 0),
+            is_scalar($timeout = Arr::get($config, 'timeout')) ? (float) $timeout : 0.0,
+            $persistent && is_scalar($id = Arr::get($config, 'persistent_id')) ? (string) $id : null,
+            is_scalar($interval = Arr::get($config, 'retry_interval')) ? (int) $interval : 0,
         ];
 
-        $parameters[] = Arr::get($config, 'read_timeout', 0.0);
+        $parameters[] = is_scalar($readTimeout = Arr::get($config, 'read_timeout')) ? (float) $readTimeout : 0.0;
 
         if (is_array($context = Arr::get($config, 'context'))) {
             $parameters[] = $this->normalizeContext($context);
         }
 
-        $client->{$persistent ? 'pconnect' : 'connect'}(...$parameters); // @phpstan-ignore-line
+        $client->{$persistent ? 'pconnect' : 'connect'}(...$parameters);
     }
 
     /**
@@ -189,8 +189,8 @@ class RelayConnector extends PhpRedisConnector implements Connector
         $parameters = [
             null,
             array_values($servers),
-            $options['timeout'] ?? 0,
-            $options['read_timeout'] ?? 0,
+            is_scalar($timeout = $options['timeout'] ?? 0) ? (float) $timeout : 0,
+            is_scalar($readTimeout = $options['read_timeout'] ?? 0) ? (float) $readTimeout : 0,
             isset($options['persistent']) && $options['persistent'],
         ];
 
@@ -200,7 +200,7 @@ class RelayConnector extends PhpRedisConnector implements Connector
             $parameters[] = $this->normalizeClusterContext($context);
         }
 
-        $client = new Cluster(...$parameters); // @phpstan-ignore-line
+        $client = new Cluster(...$parameters);
 
         $client->setOption(Relay::OPT_PHPREDIS_COMPATIBILITY, true);
 
