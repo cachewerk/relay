@@ -14,7 +14,7 @@
     },
     "require-dev": {
         "illuminate/redis": "^7|^8|^9|^10|^11|^12|^13",
-        "laravel/pint": "^1.29",
+        "laravel/pint": "^1.32.2",
         "open-telemetry/api": "^1.0",
         "phpstan/phpstan": "^2.0",
         "predis/predis": "^1.1|^2.0|^3.0",
