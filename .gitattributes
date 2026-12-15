@@ -11,5 +11,7 @@
 .editorconfig export-ignore
 .gitattributes export-ignore
 .gitignore export-ignore
-phpstan.neon.dist export-ignore
+AGENTS.md export-ignore
+phpstan.dist.neon export-ignore
 phpunit.xml.dist export-ignore
+pint.json export-ignore
