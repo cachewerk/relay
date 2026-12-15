@@ -47,6 +47,55 @@ jobs:
       - name: Test benchmarks
         run: composer run bench -- --runs=1
 
+  phpunit:
+
+    name: PHPUnit (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php:
+          - '8.0'
+          - '8.1'
+          - '8.2'
+          - '8.3'
+          - '8.4'
+          - '8.5'
+
+    services:
+      redis:
+        image: redis
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 1s
+          --health-timeout 1s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: relay
+          tools: composer
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: |
+          composer config policy.advisories.block false
+          composer remove --dev --no-update laravel/pint
+          composer update --no-interaction --prefer-dist
+
+      - name: Run PHPUnit
+        run: vendor/bin/phpunit
+
   laravel:
 
     name: Laravel ${{ matrix.laravel }} (PHP ${{ matrix.php }}, ${{ matrix.extensions }})
