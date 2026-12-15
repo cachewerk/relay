@@ -32,7 +32,10 @@
     "autoload": {
         "psr-4": {
             "CacheWerk\\Relay\\": "src/"
-        }
+        },
+        "exclude-from-classmap": [
+            "src/Psr/SimpleCache/Php74/"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

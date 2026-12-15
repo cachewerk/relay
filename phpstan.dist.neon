@@ -7,6 +7,9 @@ parameters:
     - resources/
     - src/
 
+  excludePaths:
+    - src/Psr/SimpleCache/Php74/
+
   treatPhpDocTypesAsCertain: false
 
   ignoreErrors:
