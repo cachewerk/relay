@@ -1,0 +1,64 @@
+name: Bump stable version
+
+on:
+  repository_dispatch:
+    types:
+      - bump-relay-stable
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+jobs:
+
+  bump-relay-stable:
+
+    name: Bump stable version
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Update Docker examples
+        id: bump
+        env:
+          TAG_NAME: ${{ github.event.client_payload.tag }}
+        run: |
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid tag: $TAG_NAME"
+            exit 1
+          fi
+
+          CURRENT=$(sed -n 's/^ARG RELAY=//p' docker/alpine.Dockerfile)
+          if [[ "$(printf '%s\n' "$CURRENT" "$TAG_NAME" | sort -V | tail -n 1)" == "$CURRENT" ]]; then
+            echo "Docker examples already use $CURRENT"
+            exit 0
+          fi
+
+          git grep -lF "$CURRENT" -- docker | xargs sed -i "s/${CURRENT//./\\.}/$TAG_NAME/g"
+          echo "branch=pr/stable-$TAG_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Open pull request
+        if: steps.bump.outputs.branch
+        env:
+          TAG_NAME: ${{ github.event.client_payload.tag }}
+          BRANCH: ${{ steps.bump.outputs.branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add docker
+          git commit -m "Bump Relay to $TAG_NAME"
+          git push --force -u origin "$BRANCH"
+
+          gh workflow run docker.yml --ref "$BRANCH"
+
+          if [[ -z "$(gh pr list --head "$BRANCH" --json number --jq '.[].number')" ]]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Bump Relay to $TAG_NAME" \
+              --body "See https://github.com/cachewerk/relay/releases/tag/$TAG_NAME"
+          fi
