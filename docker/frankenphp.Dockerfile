@@ -16,7 +16,7 @@ RUN apt-get install -y \
 # Install optional extensions
 RUN install-php-extensions igbinary
 
-ARG RELAY=v0.63.0
+ARG RELAY
 
 # Download and install Relay
 # RUN install-php-extensions "relay${RELAY:+-$RELAY}"

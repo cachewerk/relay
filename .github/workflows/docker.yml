@@ -11,7 +11,20 @@ concurrency:
 
 jobs:
 
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.relay.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read Relay version
+        id: relay
+        run: |
+          VERSION=$(docker buildx bake --print artifact | jq -er ' .target.artifact.args.RELAY ')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
   artifacts:
+    needs: prepare
 
     name: Artifact
     runs-on: ubuntu-latest
@@ -21,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - v0.63.0
+          - ${{ needs.prepare.outputs.version }}
           - dev
         build:
           - alpine
@@ -62,11 +75,10 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Build images
-        run: |
-          docker build --pull \
-            --tag ${{ matrix.build }}-${{ matrix.version }} \
-            --file docker/${{ matrix.build }}.Dockerfile \
-            --build-arg RELAY=${{ matrix.version }} .
+        env:
+          BUILD: ${{ matrix.build }}
+          RELAY: ${{ matrix.version }}
+        run: docker buildx bake --load artifact
 
       - name: Show configuration for Relay
         run: |
@@ -84,13 +96,14 @@ jobs:
             php /root/relay/.github/workflows/support/quicktest.php
 
   packages:
+    needs: prepare
 
     name: Package
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     env:
-      RELAY_VERSION: v0.63.0
+      RELAY_VERSION: ${{ needs.prepare.outputs.version }}
 
     strategy:
       fail-fast: false
@@ -125,11 +138,10 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Build images
-        run: |
-          docker build --pull \
-            --tag ${{ matrix.package }} \
-            --file docker/${{ matrix.package }}.Dockerfile \
-            ${{ matrix.package == 'pie/pie-latest' && format('--build-arg RELAY={0}', env.RELAY_VERSION) || '' }} .
+        env:
+          BUILD: ${{ matrix.package }}
+          RELAY: ${{ env.RELAY_VERSION }}
+        run: docker buildx bake --load package
 
       - name: Show configuration for Relay
         run: |

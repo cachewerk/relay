@@ -1,6 +1,6 @@
 FROM php:8.2-cli
 
-ARG RELAY=v0.63.0
+ARG RELAY
 
 # Install PIE
 RUN apt-get update && apt-get install -y git unzip uuid-runtime \
