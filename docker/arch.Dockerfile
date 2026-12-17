@@ -3,9 +3,6 @@ FROM archlinux:base-devel
 RUN pacman -Syu --noconfirm \
   && pacman -S --noconfirm php
 
-RUN curl -L -o /tmp/go-pear.phar https://pear.php.net/go-pear.phar && \
-  php /tmp/go-pear.phar
-
 # Install optional compression libraries
 RUN pacman -S --noconfirm \
   lz4
@@ -18,7 +15,7 @@ RUN curl -L https://github.com/redis/hiredis/archive/refs/tags/v1.2.0.tar.gz | t
   && USE_SSL=1 make -C /tmp/hiredis-1.2.0 install
 
 # Install optional `igbinary` extension
-RUN pecl install igbinary \
+RUN pacman -S --noconfirm php-igbinary \
   && echo "extension = igbinary.so" > $(php-config --ini-dir)/10-igbinary.ini
 
 ARG RELAY=v0.63.0
