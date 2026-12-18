@@ -98,7 +98,7 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
 
             return is_string($data) ? $data : '';
         } catch (Exception $exception) {
-            return '';
+            return false;
         }
     }
 
