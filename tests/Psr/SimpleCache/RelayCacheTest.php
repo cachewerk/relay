@@ -280,6 +280,70 @@ class RelayCacheTest extends TestCase
         $this->assertTrue($this->cache->deleteMultiple([]));
     }
 
+    public function test_get_rejects_empty_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache->get('');
+    }
+
+    public function test_set_rejects_empty_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache->set('', 'value');
+    }
+
+    public function test_has_rejects_non_string_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache->has(true); // @phpstan-ignore-line
+    }
+
+    public function test_delete_rejects_null_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache->delete(null); // @phpstan-ignore-line
+    }
+
+    public function test_get_multiple_rejects_invalid_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache->getMultiple(['a', 2.5]); // @phpstan-ignore-line
+    }
+
+    public function test_get_multiple_accepts_int_keys(): void
+    {
+        $this->relay->set('1', 'one');
+
+        $this->assertSame([1 => 'one'], $this->cache->getMultiple([1])); // @phpstan-ignore-line
+    }
+
+    public function test_set_multiple_rejects_invalid_traversable_key_before_writing(): void
+    {
+        $values = (function () {
+            yield 'a' => 'A';
+            yield null => 'B';
+        })();
+
+        try {
+            $this->cache->setMultiple($values);
+            $this->fail('Expected an InvalidArgumentException.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame(0, $this->relay->dbsize());
+        }
+    }
+
+    public function test_delete_multiple_rejects_invalid_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache->deleteMultiple([['a']]); // @phpstan-ignore-line
+    }
+
     protected function negativeInterval(): DateInterval
     {
         $interval = new DateInterval('PT1H');

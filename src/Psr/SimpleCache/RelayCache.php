@@ -7,7 +7,6 @@ namespace CacheWerk\Relay\Psr\SimpleCache;
 use DateTime;
 use TypeError;
 use Throwable;
-use Traversable;
 use DateInterval;
 
 use Relay\Relay;
@@ -39,6 +38,8 @@ class RelayCache implements CacheInterface
      */
     public function get($key, $default = null): mixed
     {
+        $key = $this->validateKey($key);
+
         try {
             $result = $this->relay->getWithMeta($key);
         } catch (TypeError $error) {
@@ -59,6 +60,8 @@ class RelayCache implements CacheInterface
      */
     public function set($key, $value, $ttl = null): bool
     {
+        $key = $this->validateKey($key);
+
         if ($ttl instanceof DateInterval) {
             $ttl = (new DateTime)->add($ttl)->getTimeStamp() - time();
         }
@@ -83,6 +86,8 @@ class RelayCache implements CacheInterface
      */
     public function delete($key): bool
     {
+        $key = $this->validateKey($key);
+
         try {
             return $this->relay->del($key) !== false;
         } catch (TypeError $error) {
@@ -109,15 +114,13 @@ class RelayCache implements CacheInterface
      */
     public function getMultiple($keys, $default = null): iterable
     {
-        if ($keys instanceof Traversable) {
-            $keys = \iterator_to_array($keys, false);
-        }
-
-        if (! \is_array($keys)) {
+        if (! \is_iterable($keys)) {
             throw new InvalidArgumentException(
                 \sprintf('Cache keys must be array or Traversable, "%s" given', \gettype($keys))
             );
         }
+
+        $keys = $this->validateKeys($keys);
 
         if (! $keys) {
             return [];
@@ -137,7 +140,7 @@ class RelayCache implements CacheInterface
 
         $values = [];
 
-        foreach (array_values($keys) as $index => $key) {
+        foreach ($keys as $index => $key) {
             $values[$key] = $items[$index] === false ? $default : $items[$index];
         }
 
@@ -149,15 +152,19 @@ class RelayCache implements CacheInterface
      */
     public function setMultiple($values, $ttl = null): bool // @phpstan-ignore-line
     {
-        if ($values instanceof Traversable) {
-            $values = \iterator_to_array($values, true);
-        }
-
-        if (! \is_array($values)) {
+        if (! \is_iterable($values)) {
             throw new InvalidArgumentException(
                 \sprintf('Cache keys must be array or Traversable, "%s" given', \gettype($values))
             );
         }
+
+        $items = [];
+
+        foreach ($values as $key => $value) {
+            $items[\is_int($key) ? (string) $key : $this->validateKey($key)] = $value;
+        }
+
+        $values = $items;
 
         if (! $values) {
             return true;
@@ -193,15 +200,13 @@ class RelayCache implements CacheInterface
      */
     public function deleteMultiple($keys): bool
     {
-        if ($keys instanceof Traversable) {
-            $keys = \iterator_to_array($keys, false);
-        }
-
-        if (! \is_array($keys)) {
+        if (! \is_iterable($keys)) {
             throw new InvalidArgumentException(
                 \sprintf('Cache keys must be array or Traversable, "%s" given', \gettype($keys))
             );
         }
+
+        $keys = $this->validateKeys($keys);
 
         if (! $keys) {
             return true;
@@ -221,6 +226,8 @@ class RelayCache implements CacheInterface
      */
     public function has($key): bool
     {
+        $key = $this->validateKey($key);
+
         try {
             return (bool) $this->relay->exists($key);
         } catch (TypeError $error) {
@@ -228,5 +235,43 @@ class RelayCache implements CacheInterface
         } catch (Throwable $th) {
             throw new CacheException($th->getMessage(), $th->getCode(), $th);
         }
+    }
+
+    /**
+     * Returns the key if it is a non-empty string.
+     *
+     * @param  mixed  $key
+     * @return string
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function validateKey($key): string
+    {
+        if (! \is_string($key) || $key === '') {
+            throw new InvalidArgumentException(
+                \sprintf('Cache key must be a non-empty string, %s given', \is_string($key) ? 'empty string' : \gettype($key))
+            );
+        }
+
+        return $key;
+    }
+
+    /**
+     * Returns the keys as strings, accepting integers since PHP casts numeric array keys to them.
+     *
+     * @param  iterable<mixed>  $keys
+     * @return list<string>
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function validateKeys(iterable $keys): array
+    {
+        $valid = [];
+
+        foreach ($keys as $key) {
+            $valid[] = \is_int($key) ? (string) $key : $this->validateKey($key);
+        }
+
+        return $valid;
     }
 }
