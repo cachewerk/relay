@@ -24,13 +24,6 @@ class RelayCache implements CacheInterface
     protected Relay $relay;
 
     /**
-     * Whether `Relay::getWithMeta()` can tell a stored `false` from a missing key.
-     *
-     * @var bool
-     */
-    protected bool $withMeta;
-
-    /**
      * Creates a new `RelayCache` instance.
      *
      * @param  Relay  $relay
@@ -39,7 +32,6 @@ class RelayCache implements CacheInterface
     public function __construct(Relay $relay)
     {
         $this->relay = $relay;
-        $this->withMeta = \version_compare((string) \phpversion('relay'), '0.11.1', '>=');
     }
 
     /**
@@ -48,24 +40,18 @@ class RelayCache implements CacheInterface
     public function get($key, $default = null): mixed
     {
         try {
-            if ($this->withMeta) {
-                $result = $this->relay->getWithMeta($key);
-
-                if (! is_array($result) || ! is_array($result[1]) || $result[1]['length'] === -1) {
-                    return $default;
-                }
-
-                return $result[0];
-            }
-
-            $item = $this->relay->get($key);
+            $result = $this->relay->getWithMeta($key);
         } catch (TypeError $error) {
             throw new InvalidArgumentException($error->getMessage(), $error->getCode(), $error);
         } catch (Throwable $th) {
             throw new CacheException($th->getMessage(), $th->getCode(), $th);
         }
 
-        return $item === false ? $default : $item;
+        if (! is_array($result) || ! is_array($result[1]) || $result[1]['length'] === -1) {
+            return $default;
+        }
+
+        return $result[0];
     }
 
     /**
