@@ -51,6 +51,14 @@ class RelayCacheTest extends TestCase
         $this->assertSame('default', $this->cache->get('missing', 'default'));
     }
 
+    public function test_get_returns_stored_false(): void
+    {
+        $this->relay->setOption(Relay::OPT_SERIALIZER, Relay::SERIALIZER_PHP);
+
+        $this->assertTrue($this->cache->set('key', false));
+        $this->assertFalse($this->cache->get('key', 'default'));
+    }
+
     public function test_set_without_ttl_stores_without_expiry(): void
     {
         $this->assertTrue($this->cache->set('key', 'value'));
