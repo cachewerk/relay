@@ -40,14 +40,18 @@ class RelayCache implements CacheInterface
     public function get($key, $default = null): mixed
     {
         try {
-            $item = $this->relay->get($key);
+            $result = $this->relay->getWithMeta($key);
         } catch (TypeError $error) {
             throw new InvalidArgumentException($error->getMessage(), $error->getCode(), $error);
         } catch (Throwable $th) {
             throw new CacheException($th->getMessage(), $th->getCode(), $th);
         }
 
-        return $item === false ? $default : $item;
+        if (! is_array($result) || ! is_array($result[1]) || $result[1]['length'] === -1) {
+            return $default;
+        }
+
+        return $result[0];
     }
 
     /**
