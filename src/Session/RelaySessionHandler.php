@@ -41,16 +41,39 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     protected ?string $sessionData;
 
     /**
+     * Whether sessions are locked while a request uses them.
+     *
+     * @var bool
+     */
+    protected bool $locking;
+
+    /**
+     * Session id of the held lock.
+     *
+     * @var ?string
+     */
+    protected ?string $lockedId = null;
+
+    /**
+     * Secret identifying the held lock.
+     *
+     * @var ?string
+     */
+    protected ?string $lockToken = null;
+
+    /**
      * Creates a new session handler instance.
      *
      * @param  Relay  $relay
      * @param  ?int  $ttl
+     * @param  bool  $locking
      * @return void
      */
-    public function __construct(Relay $relay, ?int $ttl = null)
+    public function __construct(Relay $relay, ?int $ttl = null, bool $locking = false)
     {
         $this->relay = $relay;
         $this->ttl = (int) ($ttl ?: ini_get('session.gc_maxlifetime') ?: 1440);
+        $this->locking = $locking;
     }
 
     /**
@@ -84,6 +107,19 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     #[\ReturnTypeWillChange]
     public function read(#[\SensitiveParameter] string $id)
     {
+        if ($this->locking) {
+            $this->sessionId = null;
+            $this->sessionData = null;
+
+            try {
+                if (! $this->acquireLock($id)) {
+                    return false;
+                }
+            } catch (Exception $exception) {
+                return false;
+            }
+        }
+
         if (isset($this->sessionId, $this->sessionData) && $this->sessionId === $id) {
             $data = $this->sessionData;
 
@@ -112,6 +148,14 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     public function write(#[\SensitiveParameter] string $id, string $data): bool
     {
         try {
+            if ($this->locking) {
+                return $this->lockedId === $id && $this->relay->eval(
+                    "if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[2], ARGV[2], 'EX', ARGV[3]) return 1 end return 0",
+                    [$id . '_LOCK', $id, $this->lockToken, $this->relay->_pack($data), $this->ttl],
+                    2
+                ) === 1;
+            }
+
             return $this->relay->setex($id, $this->ttl, $data);
         } catch (Exception $exception) {
             return false;
@@ -127,7 +171,13 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     public function destroy(#[\SensitiveParameter] string $id): bool
     {
         try {
-            return $this->relay->del($id) !== false;
+            $deleted = $this->relay->del($id) !== false;
+
+            if ($this->lockedId === $id) {
+                $this->releaseLock();
+            }
+
+            return $deleted;
         } catch (Exception $exception) {
             return false;
         }
@@ -198,12 +248,88 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     }
 
     /**
-     * NOOP.
+     * Releases the session lock, if one is held.
      *
      * @return bool
      */
     public function close(): bool
     {
-        return false;
+        try {
+            $this->releaseLock();
+        } catch (Exception $exception) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Acquires the lock for the given session id, retrying while another request holds it.
+     *
+     * @param  string  $id
+     * @return bool
+     */
+    protected function acquireLock(string $id): bool
+    {
+        if ($this->lockedId === $id) {
+            return true;
+        }
+
+        $this->releaseLock();
+
+        $retries = (int) ini_get('relay.session.lock_retries') ?: 100;
+        $waitTime = (int) ini_get('relay.session.lock_wait_time') ?: 20000;
+        $expire = (int) ini_get('relay.session.lock_expire') ?: (int) ini_get('max_execution_time');
+
+        if ($retries < -1) {
+            return false;
+        }
+
+        $token = bin2hex(random_bytes(16));
+
+        for ($attempt = 0; ; $attempt++) {
+            $acquired = $this->relay->set(
+                $id . '_LOCK',
+                $token,
+                $expire > 0 ? ['NX', 'PX' => $expire * 1000] : ['NX']
+            );
+
+            if ($acquired === true) {
+                $this->lockedId = $id;
+                $this->lockToken = $this->relay->_pack($token);
+
+                return true;
+            }
+
+            if ($retries !== -1 && $attempt >= $retries) {
+                return false;
+            }
+
+            usleep(max(0, $waitTime));
+        }
+    }
+
+    /**
+     * Releases the held lock, unless another request has taken it over.
+     *
+     * @return void
+     */
+    protected function releaseLock(): void
+    {
+        if ($this->lockedId === null) {
+            return;
+        }
+
+        $id = $this->lockedId;
+        $token = $this->lockToken;
+
+        $this->lockedId = null;
+        $this->lockToken = null;
+
+        $this->relay->eval(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0",
+            [$id . '_LOCK', $token],
+            1
+        );
     }
 }
