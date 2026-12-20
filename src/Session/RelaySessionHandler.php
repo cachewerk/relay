@@ -288,15 +288,15 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
         $token = bin2hex(random_bytes(16));
 
         for ($attempt = 0; ; $attempt++) {
-            $acquired = $this->relay->eval(
-                "if tonumber(ARGV[2]) > 0 then return redis.call('set', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) and 1 or 0 end return redis.call('set', KEYS[1], ARGV[1], 'NX') and 1 or 0",
-                [$id . '_LOCK', $token, max(0, $expire) * 1000],
-                1
+            $acquired = $this->relay->set(
+                $id . '_LOCK',
+                $token,
+                $expire > 0 ? ['NX', 'PX' => $expire * 1000] : ['NX']
             );
 
-            if ($acquired === 1) {
+            if ($acquired === true) {
                 $this->lockedId = $id;
-                $this->lockToken = $token;
+                $this->lockToken = $this->relay->_pack($token);
 
                 return true;
             }
