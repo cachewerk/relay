@@ -34,3 +34,21 @@ $handler = new CacheWerk\Relay\Session\RelaySessionHandler($relay);
 // tell PHP to use the session handler
 $handler->register();
 ```
+
+## Locking
+
+Without locking, concurrent requests for the same session overwrite each other's changes. Relay's built-in session handler supports locking:
+
+```ini
+session.save_handler = relay
+session.save_path = "tcp://127.0.0.1:6379"
+relay.session.locking_enabled = 1
+```
+
+`RelaySessionHandler` can lock sessions too:
+
+```php
+$handler = new CacheWerk\Relay\Session\RelaySessionHandler($relay, locking: true);
+```
+
+It reads `relay.session.lock_expire`, `relay.session.lock_retries` and `relay.session.lock_wait_time`, which work like their phpredis equivalents. When the lock can't be acquired, `session_start()` fails.
