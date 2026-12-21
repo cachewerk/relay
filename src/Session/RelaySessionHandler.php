@@ -145,7 +145,7 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
      * @param  string  $data
      * @return bool
      */
-    public function write(#[\SensitiveParameter] string $id, string $data): bool
+    public function write(#[\SensitiveParameter] string $id, #[\SensitiveParameter] string $data): bool
     {
         try {
             if ($this->locking) {
@@ -226,7 +226,7 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
      * @param  string  $data
      * @return bool
      */
-    public function updateTimestamp(string $id, string $data): bool
+    public function updateTimestamp(#[\SensitiveParameter] string $id, #[\SensitiveParameter] string $data): bool
     {
         try {
             $this->relay->expire($id, (int) $this->ttl);
@@ -271,7 +271,7 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
      * @param  string  $id
      * @return bool
      */
-    protected function acquireLock(string $id): bool
+    protected function acquireLock(#[\SensitiveParameter] string $id): bool
     {
         if ($this->lockedId === $id) {
             return true;
