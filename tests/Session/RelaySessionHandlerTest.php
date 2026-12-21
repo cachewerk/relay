@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CacheWerk\Relay\Tests\Session;
 
 use Relay\Relay;
+use RuntimeException;
 use PHPUnit\Framework\TestCase;
 use CacheWerk\Relay\Session\RelaySessionHandler;
 
@@ -315,6 +316,45 @@ class RelaySessionHandlerTest extends TestCase
         $handler = new RelaySessionHandler(new Relay, 60, true);
 
         $this->assertFalse($handler->read('sid'));
+    }
+
+    public function test_session_ids_and_data_are_hidden_from_stack_traces(): void
+    {
+        if (PHP_VERSION_ID < 80200) {
+            $this->markTestSkipped('SensitiveParameter requires PHP 8.2.');
+        }
+
+        $ignoreArgs = ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
+        $relay = $this->createStub(Relay::class);
+        $relay->method('expire')->willReturnCallback(fn () => throw new RuntimeException);
+        $relay->method('setex')->willReturnCallback(fn () => throw new RuntimeException);
+        $relay->method('set')->willReturnCallback(fn () => throw new RuntimeException);
+
+        try {
+            $this->assertSensitiveArguments(fn () => (new RelaySessionHandler($relay, 60))->updateTimestamp('sid', 'a|i:1;'), 'updateTimestamp', 2);
+            $this->assertSensitiveArguments(fn () => (new RelaySessionHandler($relay, 60))->write('sid', 'a|i:1;'), 'write', 2);
+            $this->assertSensitiveArguments(fn () => (new RelaySessionHandler($relay, 60, true))->read('sid'), 'acquireLock', 1);
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+        }
+    }
+
+    protected function assertSensitiveArguments(callable $callback, string $method, int $count): void
+    {
+        try {
+            $callback();
+            $this->fail('Expected an exception.');
+        } catch (RuntimeException $exception) {
+            $frames = array_values(array_filter($exception->getTrace(), fn ($frame) => $frame['function'] === $method));
+
+            $this->assertCount($count, $frames[0]['args'] ?? []);
+
+            foreach ($frames[0]['args'] ?? [] as $argument) {
+                $this->assertInstanceOf(\SensitiveParameterValue::class, $argument);
+            }
+        }
     }
 
     protected function lockingHandler(): RelaySessionHandler
