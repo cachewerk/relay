@@ -220,7 +220,7 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     }
 
     /**
-     * Resets the session lifetime of the session to the TTL.
+     * Resets the session lifetime to the TTL, without recreating a session deleted or expired since it was read.
      *
      * @param  string  $id
      * @param  string  $data
@@ -229,14 +229,16 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     public function updateTimestamp(string $id, string $data): bool
     {
         try {
-            return $this->relay->expire($id, (int) $this->ttl);
+            $this->relay->expire($id, (int) $this->ttl);
         } catch (Exception $exception) {
             return false;
         }
+
+        return true;
     }
 
     /**
-     * NOOP.
+     * Deletes nothing, since Redis expires sessions on its own.
      *
      * @param  int  $max_lifetime
      * @return int|false
@@ -244,7 +246,7 @@ class RelaySessionHandler implements SessionHandlerInterface, SessionUpdateTimes
     #[\ReturnTypeWillChange]
     public function gc(int $max_lifetime)
     {
-        return false;
+        return 0;
     }
 
     /**

@@ -126,6 +126,29 @@ class RelaySessionHandlerTest extends TestCase
         $this->assertSame(60, $this->relay->ttl('sid'));
     }
 
+    public function test_update_timestamp_does_not_recreate_session_deleted_after_read(): void
+    {
+        $this->relay->set('sid', 'a|i:1;');
+
+        $this->assertSame('a|i:1;', $this->handler->read('sid'));
+        $this->relay->del('sid');
+
+        $this->assertTrue($this->handler->updateTimestamp('sid', 'a|i:1;'));
+        $this->assertSame(0, $this->relay->exists('sid'));
+    }
+
+    public function test_update_timestamp_returns_false_when_relay_fails(): void
+    {
+        $handler = new RelaySessionHandler(new Relay, 60);
+
+        $this->assertFalse($handler->updateTimestamp('sid', 'a|i:1;'));
+    }
+
+    public function test_gc_deletes_nothing(): void
+    {
+        $this->assertSame(0, $this->handler->gc(1440));
+    }
+
     public function test_close_succeeds(): void
     {
         $this->assertTrue($this->handler->close());
