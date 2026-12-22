@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CacheWerk\Relay\Tests\Psr\Tracing;
 
 use Relay\Relay;
+use ErrorException;
 use PHPUnit\Framework\TestCase;
 use OpenTelemetry\API\Trace\SpanInterface;
 use OpenTelemetry\API\Trace\TracerInterface;
@@ -44,39 +45,41 @@ class RelayOpenTelemetryTest extends TestCase
         $this->relay->close();
     }
 
-    public function test_statement_starts_with_command_name(): void
+    public function test_span_records_command_name(): void
     {
         $this->relay->set('key', 'value');
 
         $this->assertSame('value', $this->client->get('key'));
         $this->assertSame('GET', $this->spans['Relay::get']['db.operation']);
-        $this->assertSame('GET "key"', $this->spans['Relay::get']['db.statement']);
     }
 
-    public function test_statement_encodes_array_arguments(): void
+    public function test_array_arguments_are_passed_to_relay(): void
     {
-        $this->assertTrue($this->client->set('key', 'value', ['EX' => 60]));
-        $this->assertTrue($this->client->mset(['other' => 'value']));
+        set_error_handler(function (int $level, string $message) {
+            throw new ErrorException($message, 0, $level);
+        });
+
+        try {
+            $this->assertTrue($this->client->set('key', 'value', ['EX' => 60]));
+            $this->assertTrue($this->client->mset(['other' => 'value']));
+        } finally {
+            restore_error_handler();
+        }
 
         $this->assertSame(60, $this->relay->ttl('key'));
         $this->assertSame('value', $this->relay->get('other'));
-        $this->assertSame('SET "key" "value" {"EX":60}', $this->spans['Relay::set']['db.statement']);
-        $this->assertSame('MSET {"other":"value"}', $this->spans['Relay::mset']['db.statement']);
     }
 
-    public function test_statement_hides_credential_arguments(): void
+    public function test_spans_do_not_record_arguments(): void
     {
-        $this->assertTrue($this->client->auth(['default', 'secret']));
-        $this->assertIsArray($this->client->config('GET', 'maxmemory'));
+        $iterator = null;
 
-        $this->assertSame('AUTH ?', $this->spans['Relay::auth']['db.statement']);
-        $this->assertSame('CONFIG ?', $this->spans['Relay::config']['db.statement']);
+        $this->client->set('key', 'secret');
+        $this->client->auth(['default', 'secret']);
+        $this->client->scan($iterator, 'secret*');
 
-        $this->client->rawCommand('AUTH', 'default', 'secret');
-        $this->assertSame('RAWCOMMAND ?', $this->spans['Relay::rawcommand']['db.statement']);
-
-        $this->client->rawCommand('GET', 'key');
-        $this->assertSame('RAWCOMMAND "GET" "key"', $this->spans['Relay::rawcommand']['db.statement']);
+        $this->assertArrayHasKey('Relay::scan', $this->spans);
+        $this->assertStringNotContainsString('secret', (string) json_encode($this->spans));
     }
 
     protected function tracerProvider(): TracerProviderInterface
