@@ -50,7 +50,7 @@ class RelayOpenTelemetry
      *
      * @var array<int, string>
      */
-    protected const Redacted = ['acl', 'auth', 'config', 'migrate'];
+    protected const Redacted = ['acl', 'auth', 'config', 'hello', 'migrate'];
 
     /**
      * Creates a new instance.
@@ -328,7 +328,7 @@ class RelayOpenTelemetry
     }
 
     /**
-     * Builds the statement, hiding the arguments of commands that may contain credentials.
+     * Builds the statement, hiding the arguments of commands that may contain credentials, including those sent through `rawCommand()`.
      *
      * @param  string  $name
      * @param  array<mixed>  $arguments
@@ -336,7 +336,11 @@ class RelayOpenTelemetry
      */
     protected function statement(string $name, array $arguments)
     {
-        $arguments = in_array(strtolower($name), self::Redacted, true)
+        $command = strtolower($name) === 'rawcommand' && is_string($arguments[0] ?? null)
+            ? $arguments[0]
+            : $name;
+
+        $arguments = in_array(strtolower($command), self::Redacted, true)
             ? '?'
             : implode(' ', array_map('json_encode', $arguments));
 

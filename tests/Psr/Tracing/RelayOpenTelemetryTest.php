@@ -71,6 +71,12 @@ class RelayOpenTelemetryTest extends TestCase
 
         $this->assertSame('AUTH ?', $this->spans['Relay::auth']['db.statement']);
         $this->assertSame('CONFIG ?', $this->spans['Relay::config']['db.statement']);
+
+        $this->client->rawCommand('AUTH', 'default', 'secret');
+        $this->assertSame('RAWCOMMAND ?', $this->spans['Relay::rawcommand']['db.statement']);
+
+        $this->client->rawCommand('GET', 'key');
+        $this->assertSame('RAWCOMMAND "GET" "key"', $this->spans['Relay::rawcommand']['db.statement']);
     }
 
     protected function tracerProvider(): TracerProviderInterface
