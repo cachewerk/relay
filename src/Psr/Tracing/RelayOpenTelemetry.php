@@ -46,6 +46,13 @@ class RelayOpenTelemetry
     protected array $command = [];
 
     /**
+     * Commands whose arguments may contain credentials.
+     *
+     * @var array<int, string>
+     */
+    protected const Redacted = ['acl', 'auth', 'config', 'migrate'];
+
+    /**
      * Creates a new instance.
      *
      * @param  callable  $client
@@ -86,7 +93,7 @@ class RelayOpenTelemetry
      * Executes Relay methods inside OpenTelemetry span.
      *
      * @param  string  $name
-     * @param  array<bool|float|int|string>  $arguments
+     * @param  array<mixed>  $arguments
      * @return mixed
      */
     public function __call(string $name, array $arguments)
@@ -106,7 +113,7 @@ class RelayOpenTelemetry
                 : null
             )
             ->setAttribute('db.statement', $this->command[$name]
-                ? sprintf('%s %s', $this->command[$name], implode(' ', $arguments))
+                ? $this->statement($name, $arguments)
                 : null
             )
             ->setSpanKind(SpanKind::KIND_CLIENT)
@@ -318,6 +325,22 @@ class RelayOpenTelemetry
         } finally {
             $span->end();
         }
+    }
+
+    /**
+     * Builds the statement, hiding the arguments of commands that may contain credentials.
+     *
+     * @param  string  $name
+     * @param  array<mixed>  $arguments
+     * @return string
+     */
+    protected function statement(string $name, array $arguments)
+    {
+        $arguments = in_array(strtolower($name), self::Redacted, true)
+            ? '?'
+            : implode(' ', array_map('json_encode', $arguments));
+
+        return sprintf('%s %s', strtoupper($name), $arguments);
     }
 
     /**
