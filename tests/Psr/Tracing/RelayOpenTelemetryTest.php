@@ -50,7 +50,10 @@ class RelayOpenTelemetryTest extends TestCase
         $this->relay->set('key', 'value');
 
         $this->assertSame('value', $this->client->get('key'));
-        $this->assertSame('GET', $this->spans['Relay::get']['db.operation']);
+        $this->assertSame('GET', $this->spans['Relay::get']['db.operation.name']);
+        $this->assertSame('redis', $this->spans['Relay::get']['db.system.name']);
+        $this->assertArrayNotHasKey('db.operation', $this->spans['Relay::get']);
+        $this->assertArrayNotHasKey('db.system', $this->spans['Relay::get']);
     }
 
     public function test_array_arguments_are_passed_to_relay(): void

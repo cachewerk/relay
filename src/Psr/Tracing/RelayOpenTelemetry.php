@@ -61,7 +61,7 @@ class RelayOpenTelemetry
         $this->tracer = $tracerProvider->getTracer('Relay', Relay::Version);
 
         $span = $this->tracer->spanBuilder('Relay::__construct')
-            ->setAttribute('db.system', 'redis')
+            ->setAttribute('db.system.name', 'redis')
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->startSpan();
 
@@ -100,8 +100,8 @@ class RelayOpenTelemetry
         }
 
         $span = $this->tracer->spanBuilder('Relay::' . strtolower($name))
-            ->setAttribute('db.system', 'redis')
-            ->setAttribute('db.operation', $this->command[$name]
+            ->setAttribute('db.system.name', 'redis')
+            ->setAttribute('db.operation.name', $this->command[$name]
                 ? strtoupper($name)
                 : null
             )
@@ -143,8 +143,8 @@ class RelayOpenTelemetry
     public function scan(&$iterator, $match = null, int $count = 0, ?string $type = null)
     {
         $span = $this->tracer->spanBuilder('Relay::scan')
-            ->setAttribute('db.operation', 'SCAN')
-            ->setAttribute('db.system', 'redis')
+            ->setAttribute('db.operation.name', 'SCAN')
+            ->setAttribute('db.system.name', 'redis')
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->startSpan();
 
@@ -171,8 +171,8 @@ class RelayOpenTelemetry
     public function hscan($key, &$iterator, $match = null, int $count = 0)
     {
         $span = $this->tracer->spanBuilder('Relay::hscan')
-            ->setAttribute('db.operation', 'HSCAN')
-            ->setAttribute('db.system', 'redis')
+            ->setAttribute('db.operation.name', 'HSCAN')
+            ->setAttribute('db.system.name', 'redis')
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->startSpan();
 
@@ -199,8 +199,8 @@ class RelayOpenTelemetry
     public function sscan($key, &$iterator, $match = null, int $count = 0)
     {
         $span = $this->tracer->spanBuilder('Relay::sscan')
-            ->setAttribute('db.operation', 'SSCAN')
-            ->setAttribute('db.system', 'redis')
+            ->setAttribute('db.operation.name', 'SSCAN')
+            ->setAttribute('db.system.name', 'redis')
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->startSpan();
 
@@ -227,8 +227,8 @@ class RelayOpenTelemetry
     public function zscan($key, &$iterator, $match = null, int $count = 0)
     {
         $span = $this->tracer->spanBuilder('Relay::zscan')
-            ->setAttribute('db.operation', 'ZSCAN')
-            ->setAttribute('db.system', 'redis')
+            ->setAttribute('db.operation.name', 'ZSCAN')
+            ->setAttribute('db.system.name', 'redis')
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->startSpan();
 
@@ -289,8 +289,8 @@ class RelayOpenTelemetry
             : 'multi';
 
         $span = $this->tracer->spanBuilder('Relay::exec')
-            ->setAttribute('db.operation', 'EXEC')
-            ->setAttribute('db.system', 'redis')
+            ->setAttribute('db.operation.name', 'EXEC')
+            ->setAttribute('db.system.name', 'redis')
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->startSpan();
 
