@@ -320,6 +320,13 @@ class RelayOpenTelemetry
      */
     protected function setMethodAttributes(string $name)
     {
+        if (PHP_VERSION_ID < 80000) {
+            $this->command[$name] = false;
+            $this->traced[$name] = true;
+
+            return;
+        }
+
         $method = new ReflectionMethod($this->relay, $name);
 
         $attributes = array_flip(array_map(
