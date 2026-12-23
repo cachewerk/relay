@@ -18,7 +18,7 @@ RUN curl -L https://github.com/redis/hiredis/archive/refs/tags/v1.2.0.tar.gz | t
 RUN pacman -S --noconfirm php-igbinary \
   && echo "extension = igbinary.so" > $(php-config --ini-dir)/10-igbinary.ini
 
-ARG RELAY=v0.63.0
+ARG RELAY=v0.63.1
 
 # Download Relay
 RUN ARCH=$(uname -m | sed 's/_/-/') \
